@@ -2,100 +2,173 @@
 import numpy as np
 import torch
 import torch.nn as nn
-from torch.utils.data import TensorDataset, DataLoader
-from sklearn.metrics import f1_score
+
 from pathlib import Path
+from sklearn.metrics import f1_score
+from torch.utils.data import DataLoader, TensorDataset
+
 
 # Configuration
+ROOT = Path(__file__).resolve().parent
+DATA_PATH = ROOT / "data" / "pathmnist_processed.npz"
+RESULTS_DIR = ROOT / "results"
+RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+
+CHECKPOINT_PATH = RESULTS_DIR / "best_model.pth"
+
 BATCH_SIZE = 256
 EPOCHS = 20
-LR = 0.001
+LEARNING_RATE = 0.001
+NUM_CLASSES = 9
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-Path("results").mkdir(exist_ok=True)
+print("Device:", device)
 
-# Load data
-data = np.load("data/pathmnist_processed.npz")
 
-def make_loader(X, y, shuffle=False):
-    X = torch.from_numpy(X).permute(0, 3, 1, 2).contiguous()
-    y = torch.from_numpy(y).long()
-    return DataLoader(
-        TensorDataset(X, y),
-        batch_size=BATCH_SIZE,
-        shuffle=shuffle
+# Load processed data
+if not DATA_PATH.exists():
+    raise FileNotFoundError(
+        "Processed dataset not found. Run preprocessing.py first."
     )
 
-train_loader = make_loader(data["X_train"], data["y_train"], True)
-val_loader = make_loader(data["X_val"], data["y_val"])
+data = np.load(DATA_PATH)
+
+X_train = data["X_train"]
+y_train = data["y_train"]
+X_val = data["X_val"]
+y_val = data["y_val"]
+
+
+# Create DataLoaders
+def make_loader(X, y, shuffle=False):
+
+    images = torch.from_numpy(X).permute(0, 3, 1, 2).contiguous()
+    labels = torch.from_numpy(y).long()
+
+    dataset = TensorDataset(images, labels)
+
+    return DataLoader(
+        dataset,
+        batch_size=BATCH_SIZE,
+        shuffle=shuffle,
+        pin_memory=(device.type == "cuda")
+    )
+
+
+train_loader = make_loader(X_train, y_train, shuffle=True)
+val_loader = make_loader(X_val, y_val)
+
 
 # CNN architecture
 class CNN(nn.Module):
+
     def __init__(self):
         super().__init__()
 
         self.features = nn.Sequential(
-            nn.Conv2d(3, 32, 3, padding=1),
+            nn.Conv2d(3, 32, kernel_size=3, padding=1),
             nn.ReLU(),
             nn.MaxPool2d(2),
 
-            nn.Conv2d(32, 64, 3, padding=1),
+            nn.Conv2d(32, 64, kernel_size=3, padding=1),
             nn.ReLU(),
             nn.MaxPool2d(2),
 
             nn.AdaptiveAvgPool2d(1)
         )
 
-        self.classifier = nn.Linear(64, 9)
+        self.classifier = nn.Linear(64, NUM_CLASSES)
 
     def forward(self, x):
         x = self.features(x)
         x = torch.flatten(x, 1)
         return self.classifier(x)
 
+
 model = CNN().to(device)
 
 criterion = nn.CrossEntropyLoss()
-optimizer = torch.optim.Adam(model.parameters(), lr=LR)
 
-best_f1 = 0.0
+optimizer = torch.optim.Adam(
+    model.parameters(),
+    lr=LEARNING_RATE
+)
+
 
 # Training
-for epoch in range(EPOCHS):
-    model.train()
-    total_loss = 0
+best_val_f1 = -1.0
 
-    for X, y in train_loader:
-        X, y = X.to(device), y.to(device)
+print("\nStarting training...")
+
+for epoch in range(EPOCHS):
+
+    model.train()
+    running_loss = 0.0
+
+    for images, labels in train_loader:
+
+        images = images.to(device, non_blocking=True)
+        labels = labels.to(device, non_blocking=True)
 
         optimizer.zero_grad()
-        outputs = model(X)
-        loss = criterion(outputs, y)
+
+        outputs = model(images)
+        loss = criterion(outputs, labels)
+
         loss.backward()
         optimizer.step()
 
-        total_loss += loss.item()
+        running_loss += loss.item()
+
+    average_loss = running_loss / len(train_loader)
+
 
     # Validation
     model.eval()
-    predictions, actual = [], []
+
+    predictions = []
+    actual = []
 
     with torch.no_grad():
-        for X, y in val_loader:
-            outputs = model(X.to(device))
-            predictions.extend(outputs.argmax(1).cpu().numpy())
-            actual.extend(y.numpy())
 
-    val_f1 = f1_score(actual, predictions, average="macro")
+        for images, labels in val_loader:
 
-    print(
-        f"Epoch {epoch+1}/{EPOCHS} | "
-        f"Loss: {total_loss/len(train_loader):.4f} | "
-        f"Val Macro F1: {val_f1:.4f}"
+            images = images.to(device, non_blocking=True)
+
+            outputs = model(images)
+
+            predictions.extend(
+                outputs.argmax(dim=1).cpu().numpy()
+            )
+
+            actual.extend(labels.numpy())
+
+    val_f1 = f1_score(
+        actual,
+        predictions,
+        average="macro"
     )
 
-    if val_f1 > best_f1:
-        best_f1 = val_f1
-        torch.save(model.state_dict(), "results/best_model.pth")
+    print(
+        f"Epoch {epoch + 1}/{EPOCHS} | "
+        f"Loss: {average_loss:.4f} | "
+        f"Validation Macro F1: {val_f1:.4f}"
+    )
 
-print("Training complete. Best validation F1:", best_f1)
+
+    # Save best checkpoint
+    if val_f1 > best_val_f1:
+
+        best_val_f1 = val_f1
+
+        torch.save(
+            model.state_dict(),
+            CHECKPOINT_PATH
+        )
+
+        print("Best checkpoint saved.")
+
+
+print("\nTraining complete.")
+print("Best validation Macro F1:", best_val_f1)
+print("Checkpoint:", CHECKPOINT_PATH)
