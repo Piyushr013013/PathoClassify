@@ -64,7 +64,7 @@ test_loader = DataLoader(
 )
 
 
-# CNN architecture (must match train.py)
+# CNN
 class CNN(nn.Module):
 
     def __init__(self):
@@ -90,7 +90,7 @@ class CNN(nn.Module):
         return self.classifier(x)
 
 
-# Load trained model
+# Load model
 model = CNN().to(device)
 
 model.load_state_dict(
@@ -103,8 +103,6 @@ model.load_state_dict(
 
 model.eval()
 
-
-# Generate predictions
 predictions = []
 actual = []
 
