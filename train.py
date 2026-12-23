@@ -28,7 +28,7 @@ print("Device:", device)
 # Load processed data
 if not DATA_PATH.exists():
     raise FileNotFoundError(
-        "Processed dataset not found. Run preprocessing.py first."
+        "Data not found"
     )
 
 data = np.load(DATA_PATH)
@@ -39,7 +39,7 @@ X_val = data["X_val"]
 y_val = data["y_val"]
 
 
-# Create DataLoaders
+# Create Dataloaders
 def make_loader(X, y, shuffle=False):
 
     images = torch.from_numpy(X).permute(0, 3, 1, 2).contiguous()
@@ -97,8 +97,6 @@ optimizer = torch.optim.Adam(
 
 # Training
 best_val_f1 = -1.0
-
-print("\nStarting training...")
 
 for epoch in range(EPOCHS):
 
