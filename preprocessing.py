@@ -28,7 +28,6 @@ CLASS_NAMES = [
 
 
 # Load dataset
-print("Loading PathMNIST...")
 
 datasets = {
     split: PathMNIST(split=split, download=True)
@@ -48,8 +47,7 @@ y = {
 }
 
 
-# Standardize RGB channels using training statistics
-print("Standardizing images...")
+# Standardize RGB channels
 
 scaler = StandardScaler()
 
