@@ -1,7 +1,4 @@
 # PathoClassify
-Histopathology Image Classification using Pytorch
-
-# PathoClassify
 ### Deep Learning for Histopathology Image Classification
 
 ## Overview
@@ -95,12 +92,14 @@ PathoClassify/
 ├── README.md
 ├── requirements.txt
 ├── .gitignore
+├── model.py
 ├── preprocessing.py
 ├── train.py
 ├── evaluate.py
 └── results/
     ├── classification_report.txt
-    └── confusion_matrix.png
+    ├── confusion_matrix.png
+    └── results.txt
 ```
 
 ## Installation
@@ -108,8 +107,8 @@ PathoClassify/
 Clone the repository:
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/pathoclassify.git
-cd pathoclassify
+git clone https://github.com/Piyushr013013/PathoClassify.git
+cd PathoClassify
 ```
 
 Install dependencies:

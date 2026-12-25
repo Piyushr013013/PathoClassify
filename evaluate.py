@@ -13,6 +13,8 @@ from sklearn.metrics import (
 )
 from torch.utils.data import DataLoader, TensorDataset
 
+from model import CNN
+
 
 # Configuration
 ROOT = Path(__file__).resolve().parent
@@ -64,34 +66,8 @@ test_loader = DataLoader(
 )
 
 
-# CNN
-class CNN(nn.Module):
-
-    def __init__(self):
-        super().__init__()
-
-        self.features = nn.Sequential(
-            nn.Conv2d(3, 32, kernel_size=3, padding=1),
-            nn.ReLU(),
-            nn.MaxPool2d(2),
-
-            nn.Conv2d(32, 64, kernel_size=3, padding=1),
-            nn.ReLU(),
-            nn.MaxPool2d(2),
-
-            nn.AdaptiveAvgPool2d(1)
-        )
-
-        self.classifier = nn.Linear(64, NUM_CLASSES)
-
-    def forward(self, x):
-        x = self.features(x)
-        x = torch.flatten(x, 1)
-        return self.classifier(x)
-
-
 # Load model
-model = CNN().to(device)
+model = CNN(num_classes=NUM_CLASSES).to(device)
 
 model.load_state_dict(
     torch.load(
@@ -176,7 +152,7 @@ plt.savefig(
     bbox_inches="tight"
 )
 
-plt.show()
+plt.close(fig)
 
 
 # Save summary

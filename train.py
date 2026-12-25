@@ -7,6 +7,8 @@ from pathlib import Path
 from sklearn.metrics import f1_score
 from torch.utils.data import DataLoader, TensorDataset
 
+from model import CNN
+
 
 # Configuration
 ROOT = Path(__file__).resolve().parent
@@ -20,6 +22,10 @@ BATCH_SIZE = 256
 EPOCHS = 20
 LEARNING_RATE = 0.001
 NUM_CLASSES = 9
+SEED = 42
+
+torch.manual_seed(SEED)
+np.random.seed(SEED)
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 print("Device:", device)
@@ -28,7 +34,7 @@ print("Device:", device)
 # Load processed data
 if not DATA_PATH.exists():
     raise FileNotFoundError(
-        "Data not found"
+        "Data not found. Run preprocessing.py first."
     )
 
 data = np.load(DATA_PATH)
@@ -59,33 +65,7 @@ train_loader = make_loader(X_train, y_train, shuffle=True)
 val_loader = make_loader(X_val, y_val)
 
 
-# CNN architecture
-class CNN(nn.Module):
-
-    def __init__(self):
-        super().__init__()
-
-        self.features = nn.Sequential(
-            nn.Conv2d(3, 32, kernel_size=3, padding=1),
-            nn.ReLU(),
-            nn.MaxPool2d(2),
-
-            nn.Conv2d(32, 64, kernel_size=3, padding=1),
-            nn.ReLU(),
-            nn.MaxPool2d(2),
-
-            nn.AdaptiveAvgPool2d(1)
-        )
-
-        self.classifier = nn.Linear(64, NUM_CLASSES)
-
-    def forward(self, x):
-        x = self.features(x)
-        x = torch.flatten(x, 1)
-        return self.classifier(x)
-
-
-model = CNN().to(device)
+model = CNN(num_classes=NUM_CLASSES).to(device)
 
 criterion = nn.CrossEntropyLoss()
 
